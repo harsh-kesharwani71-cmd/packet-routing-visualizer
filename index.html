@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0a1020" />
+  <meta name="description" content="Explore shortest-path routing and packet movement in an interactive computer network simulator." />
+  <title>Packet Routing Visualizer</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#top" aria-label="Packet Routing Visualizer home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none">
+            <path d="M8 8.5 16 4l8 4.5v9L16 22l-8-4.5v-9Z" stroke="currentColor" stroke-width="1.7" />
+            <path d="m8.5 8.7 7.5 4.5 7.5-4.5M16 13.2V22M4 24l5-3m19 3-5-3M16 27v-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+            <circle cx="4" cy="24" r="2" fill="#65e6c2" />
+            <circle cx="28" cy="24" r="2" fill="#65e6c2" />
+            <circle cx="16" cy="28" r="2" fill="#65e6c2" />
+          </svg>
+        </span>
+        <span class="brand-copy">
+          <strong>NET<span>PATH</span></strong>
+          <small>PACKET ROUTING LAB</small>
+        </span>
+      </a>
+
+      <div class="topbar-right">
+        <div class="network-state"><span class="state-dot" id="networkDot"></span><span id="networkStateText">NETWORK ONLINE</span></div>
+        <span class="topbar-divider"></span>
+        <span class="topbar-caption">INTERACTIVE SIMULATOR <span class="version">v1.0</span></span>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="page-intro">
+        <div>
+          <div class="eyebrow"><span class="eyebrow-line"></span> NETWORK LAB / ROUTING ENGINE</div>
+          <h1>Packet Routing <span>Visualizer</span></h1>
+          <p>Build a topology, change network conditions, and watch packets find the best route.</p>
+        </div>
+        <div class="intro-actions">
+          <label class="preset-select-wrap" for="topologyPreset">
+            <span>TOPOLOGY</span>
+            <select id="topologyPreset" aria-label="Choose a network topology">
+              <option value="mesh">Mesh Network</option>
+              <option value="hybrid">Ring / Star Hybrid</option>
+              <option value="campus">Campus LAN</option>
+            </select>
+          </label>
+          <button class="button button-quiet" id="resetButton" type="button" title="Restore the selected topology">↺ <span>Reset</span></button>
+        </div>
+      </section>
+
+      <section class="metric-grid" aria-label="Network statistics">
+        <article class="metric-card">
+          <div class="metric-icon icon-cyan">⌘</div>
+          <div class="metric-copy"><span>ACTIVE NODES</span><strong id="activeNodeMetric">7 <small>/ 7</small></strong></div>
+          <div class="metric-spark spark-cyan" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </article>
+        <article class="metric-card">
+          <div class="metric-icon icon-purple">↔</div>
+          <div class="metric-copy"><span>NETWORK LINKS</span><strong id="linkMetric">11</strong></div>
+          <div class="metric-spark spark-purple" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </article>
+        <article class="metric-card">
+          <div class="metric-icon icon-green">➤</div>
+          <div class="metric-copy"><span>PACKETS DELIVERED</span><strong id="deliveredMetric">0</strong></div>
+          <div class="metric-spark spark-green" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </article>
+        <article class="metric-card">
+          <div class="metric-icon icon-orange">⌁</div>
+          <div class="metric-copy"><span>PACKETS IN TRANSIT</span><strong id="transitMetric">0</strong></div>
+          <div class="metric-spark spark-orange" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </article>
+      </section>
+
+      <section class="workspace-grid">
+        <article class="panel topology-panel">
+          <div class="panel-heading topology-heading">
+            <div>
+              <div class="panel-kicker">LIVE TOPOLOGY</div>
+              <h2>Network Map</h2>
+            </div>
+            <div class="map-heading-tools">
+              <span class="live-indicator"><span></span> LIVE</span>
+              <button class="icon-button" id="fitButton" type="button" title="Reset map view" aria-label="Reset map view">⤢</button>
+            </div>
+          </div>
+
+          <div class="map-toolbar">
+            <div class="tool-modes" role="group" aria-label="Topology editing mode">
+              <button class="mode-button active" data-mode="inspect" type="button" aria-pressed="true"><span>⌖</span> Inspect</button>
+              <button class="mode-button" data-mode="add" type="button" aria-pressed="false"><span>＋</span> Add link</button>
+              <button class="mode-button" data-mode="remove" type="button" aria-pressed="false"><span>－</span> Remove link</button>
+            </div>
+            <div class="map-hint" id="mapHint">Click a node to toggle it online or offline</div>
+          </div>
+
+          <div class="network-canvas-wrap">
+            <svg id="networkSvg" class="network-canvas" viewBox="0 0 900 540" role="img" aria-label="Interactive network topology map">
+              <defs>
+                <pattern id="gridPattern" width="30" height="30" patternUnits="userSpaceOnUse">
+                  <path d="M 30 0 L 0 0 0 30" fill="none" stroke="#24314a" stroke-width="0.8" opacity=".55" />
+                </pattern>
+                <filter id="nodeGlow" x="-100%" y="-100%" width="300%" height="300%">
+                  <feGaussianBlur stdDeviation="5" result="blur" />
+                  <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+                </filter>
+              </defs>
+              <rect x="0" y="0" width="900" height="540" fill="url(#gridPattern)" />
+              <g id="routeLayer"></g>
+              <g id="edgeLayer"></g>
+              <g id="packetLayer"></g>
+              <g id="nodeLayer"></g>
+            </svg>
+            <div class="map-legend">
+              <span><i class="legend-node legend-router"></i> Router</span>
+              <span><i class="legend-node legend-host"></i> Host</span>
+              <span><i class="legend-line"></i> Link</span>
+              <span><i class="legend-line legend-route"></i> Active route</span>
+              <span><i class="legend-packet"></i> Packet</span>
+            </div>
+          </div>
+
+          <div class="map-footer">
+            <div class="map-footer-left"><span class="footer-pulse"></span><span id="mapStatus">All nodes operational</span></div>
+            <div class="map-coordinates">SVG TOPOLOGY VIEW <span>•</span> DIJKSTRA ROUTING</div>
+          </div>
+        </article>
+
+        <aside class="side-stack">
+          <section class="panel route-panel">
+            <div class="panel-heading compact-heading">
+              <div><div class="panel-kicker">ROUTE CONFIGURATION</div><h2>Send a packet</h2></div>
+              <span class="panel-number">01</span>
+            </div>
+            <div class="route-selectors">
+              <label class="field-label" for="sourceSelect">SOURCE NODE</label>
+              <div class="select-with-icon source-select"><span class="select-point"></span><select id="sourceSelect"></select></div>
+              <div class="route-direction"><span></span><small>ROUTE</small><span></span></div>
+              <label class="field-label" for="destinationSelect">DESTINATION NODE</label>
+              <div class="select-with-icon destination-select"><span class="select-point"></span><select id="destinationSelect"></select></div>
+            </div>
+            <div class="route-result" id="routeResult">
+              <div class="result-topline"><span class="result-label">SHORTEST PATH</span><span class="result-status" id="routeStatus">ROUTE FOUND</span></div>
+              <div class="route-path" id="routePath"><span class="path-node">R1</span><span class="path-arrow">→</span><span class="path-node">R2</span></div>
+              <div class="route-stats"><div><span>TOTAL COST</span><strong id="routeCost">12 <small>ms</small></strong></div><div><span>HOPS</span><strong id="routeHops">2</strong></div></div>
+            </div>
+            <div class="send-controls">
+              <button class="button button-primary send-button" id="sendButton" type="button"><span class="send-icon">➤</span> Send packet</button>
+              <div class="burst-row">
+                <label for="burstCount">BURST SIZE</label>
+                <div class="stepper"><button id="burstMinus" type="button" aria-label="Decrease burst size">−</button><input id="burstCount" type="number" value="3" min="1" max="20" /><button id="burstPlus" type="button" aria-label="Increase burst size">＋</button></div>
+                <button class="button button-outline" id="burstButton" type="button">Send burst</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel speed-panel">
+            <div class="speed-heading"><div><div class="panel-kicker">SIMULATION CONTROL</div><h2>Playback speed</h2></div><strong id="speedValue">1.0×</strong></div>
+            <div class="range-wrap"><input type="range" id="speedRange" min="0.5" max="3" step="0.25" value="1" /><div class="range-labels"><span>0.5× SLOW</span><span>3× FAST</span></div></div>
+            <div class="packet-progress"><div class="progress-heading"><span>PACKET ACTIVITY</span><span id="packetActivityText">Idle</span></div><div class="progress-track"><span id="packetProgressBar"></span></div></div>
+          </section>
+
+          <section class="panel inspector-panel">
+            <div class="panel-heading compact-heading">
+              <div><div class="panel-kicker">TOPOLOGY EDITOR</div><h2>Selected element</h2></div>
+              <span class="panel-number">02</span>
+            </div>
+            <div id="inspectorContent" class="inspector-content">
+              <div class="empty-inspector"><span class="empty-icon">⌖</span><span>Choose a node or link on the map to edit its settings.</span></div>
+            </div>
+          </section>
+        </aside>
+      </section>
+
+      <section class="bottom-grid">
+        <article class="panel hop-panel">
+          <div class="panel-heading bottom-heading"><div><div class="panel-kicker">FORWARDING DECISIONS</div><h2>Routing table <span class="heading-muted">/ selected route</span></h2></div><span class="table-count" id="hopCount">0 HOPS</span></div>
+          <div class="table-scroll">
+            <table class="routing-table">
+              <thead><tr><th>HOP</th><th>NODE</th><th>NEXT HOP</th><th>LINK COST</th><th>STATUS</th></tr></thead>
+              <tbody id="routingTableBody"><tr class="empty-row"><td colspan="5">Select a valid route to see forwarding decisions.</td></tr></tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="panel activity-panel">
+          <div class="panel-heading bottom-heading"><div><div class="panel-kicker">EVENT STREAM</div><h2>Network activity</h2></div><button class="text-button" id="clearLogButton" type="button">Clear log</button></div>
+          <div class="activity-list" id="activityLog" aria-live="polite">
+            <div class="activity-item"><span class="activity-marker marker-green"></span><div><strong>Network initialized</strong><small>Choose a topology and send your first packet.</small></div><time>NOW</time></div>
+          </div>
+        </article>
+      </section>
+
+      <section class="guide-strip">
+        <div class="guide-icon">i</div>
+        <div class="guide-copy"><strong>Quick guide</strong><span>Choose a source and destination, then send a packet. Click a node to take it offline or bring it back. Select a link to change its cost. Use <b>Add link</b> or <b>Remove link</b> mode to edit the topology.</span></div>
+        <button class="guide-toggle" id="guideToggle" type="button" aria-expanded="false">Show controls <span>⌄</span></button>
+      </section>
+      <section class="guide-details" id="guideDetails" hidden>
+        <div><strong>Inspect mode</strong><p>Click a node to toggle its availability. Click a link to select it and edit its cost or remove it.</p></div>
+        <div><strong>Add link mode</strong><p>Click two different nodes to connect them. Set the link cost in the editor before choosing the endpoints.</p></div>
+        <div><strong>Remove link mode</strong><p>Click the link you want to remove. Existing packets will choose a new path at the next available hop.</p></div>
+        <div><strong>Routing algorithm</strong><p>Dijkstra's algorithm finds the minimum-cost path using active nodes and available links. Link weights represent relative latency in milliseconds.</p></div>
+      </section>
+
+      <footer class="footer"><span>NETPATH <span class="footer-separator">/</span> PACKET ROUTING LAB</span><span>BUILT FOR EXPLORATION <span class="footer-separator">•</span> NO SERVER REQUIRED</span></footer>
+    </main>
+  </div>
+  <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>
